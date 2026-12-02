@@ -78,24 +78,33 @@ Apify calls use `POST https://api.apify.com/v2/acts/<user>~<actor>/run-sync-get-
 
 **Normalize nodes are the only place Actor-specific field names appear.** Everything after them uses my field names, so swapping an Actor means editing one HTTP node and one Normalize node.
 
+**Rescore only:** set `rescore_only` to `true` in the Config node to recalculate `Connect_List` from `Raw_Engagement` without calling Apify (free). Set it to `false` to scrape.
+
+**Workflow files:** `workflow/gtm-engager-finder.json` is the public copy (no Sheet ID or credentials). `*.local.json` is gitignored.
+
 ## Normalize rules
 - `person_url`: the same ID format for likers and commenters, or they won't merge. Confirmed in Phase 1: reactions give encoded URLs and comments give `/in/` URLs, but `actor.id` (`ACoAA...`) is the same format in both. Match on `actor.id`.
 - `distinct_repliers`: count unique reply authors, **excluding the commenter and the creator** (a creator's "Thanks!" isn't a conversation).
 
 ## GTM headline filter
-- KEEP if headline contains: gtm, go-to-market, growth, outbound, inbound, sdr, bdr, account executive, revops, revenue operations, demand gen, lead gen, sales, clay, founder, co-founder, partnerships, marketing ops, sales ops, gtm engineer, pipeline
+- KEEP if headline contains: gtm, go-to-market, growth, outbound, inbound, sdr, bdr, account executive, revops, revenue operations, demand gen, lead gen, sales, clay, cold email, cold outreach, gtme, partnerships, marketing ops, sales ops, gtm engineer, pipeline
 - DROP if headline contains: recruiter, talent acquisition, hiring for, hr, human resources
+- "Founder" alone is not enough; another GTM word must match. Whole words only.
+- Leave out the active creators themselves (matched by name).
+- People already in `Connect_List` who stop passing become **Not a fit** (priority 6). Never delete rows.
 - Undecided: whether to drop student/aspiring/seeking. Peers can be good connections.
 
 ## Scoring
 - **Frequency** = posts commented on ÷ posts tracked (30 days), +0.2 if engaged with 2+ creators.
-- **Quality** = average per comment (0–4): 15+ words +1, 2+ distinct repliers +2, not generic and 5+ words +1.
+- **Quality** = average per comment (0–4): 15+ words +1, 2+ distinct repliers +2, not generic and 5+ words +1 (15+ words always counts as not generic).
   - Generic = starts with great / nice / well said / love this / thanks for sharing / so true / agreed / insightful / amazing / spot on.
 
 | | Quality ≥ 2 | Quality < 2 |
 |---|---|---|
 | **Frequency ≥ 0.3** | Regular (priority 1) | Farmer (5, skip) |
 | **Frequency < 0.3** | Hidden gem (2) | One-off (4) |
+
+**Regular and Farmer also need comments on 2+ posts.** With few posts tracked, one comment alone can pass 0.3. Below that: Hidden gem or One-off.
 
 Likes only, no comments → **Liker** (3). Sort by priority, then quality.
 
@@ -105,7 +114,7 @@ Cutoffs (0.3, 2) are starting guesses. Tune them by checking ~20 real people by 
 - [x] Phase 0: plan written, Google Sheet created with all tabs and headers
 - [x] Add 3 creators to `Creators`
 - [x] Phase 1: test Actors by hand (caps of 20), save `docs/samples/*.json`, check: post URL + date; commenter profile URL + headline; replies with replier profile URLs; reactor profile URL + headline. Choose on data quality, not price.
-- [ ] Phase 2: build the n8n workflow, one full manual run
+- [x] Phase 2: build the n8n workflow, one full manual run (3 posts, $0.37)
 - [ ] Phase 3: weekly schedule, Telegram error alerts, credit guard
 - [ ] Phase 4: connect manually with notes, track acceptance by group
 - [ ] Phase 5 (optional): LLM headline check, LLM topic tags, profile enrichment for Regulars/Hidden gems only, Claude Code QA pass

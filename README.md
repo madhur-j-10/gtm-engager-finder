@@ -21,7 +21,7 @@ A weekly n8n + Apify workflow that finds people who actively engage with go-to-m
 | **Frequency ≥ 0.3** | Regular | Farmer (skip) |
 | **Frequency < 0.3** | Hidden gem | One-off |
 
-Likes only, no comments → **Liker**.
+Regular and Farmer also need comments on at least 2 posts. Likes only, no comments → **Liker**.
 
 ## Stack
 
@@ -39,8 +39,8 @@ Likes only, no comments → **Liker**.
 ## Status
 
 - [x] Plan and sheet structure
-- [ ] Test Apify Actors
-- [ ] Build n8n workflow
+- [x] Test Apify Actors
+- [x] Build n8n workflow
 - [ ] Weekly schedule + error alerts
 - [ ] Manual outreach and tuning
 
@@ -48,4 +48,9 @@ Full plan: [`docs/plan.md`](docs/plan.md)
 
 ## Setup
 
-Copy `.env.example` to `.env` and fill in your own values. Never commit `.env`.
+1. Import `workflow/gtm-engager-finder.json` into n8n.
+2. Add your Google Sheet ID in the **Config** node.
+3. Select an Apify credential (Header Auth) on the HTTP nodes and a Google Sheets credential on the Sheets nodes.
+4. Set `rescore_only` to `true` in **Config** to re-score saved data without calling Apify.
+
+Copy `.env.example` to `.env` for local scripts. Never commit `.env`.

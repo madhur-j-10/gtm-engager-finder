@@ -1,0 +1,1067 @@
+{
+  "name": "GTM Engager Finder",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "eb9a533b-1c99-524e-81e7-18058529773e",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sheet_id",
+              "name": "sheet_id",
+              "type": "string",
+              "value": "PASTE_YOUR_GOOGLE_SHEET_ID"
+            },
+            {
+              "id": "rescore_only",
+              "name": "rescore_only",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "id": "posts_to_check",
+              "name": "posts_to_check",
+              "type": "number",
+              "value": 10
+            },
+            {
+              "id": "posts_per_creator",
+              "name": "posts_per_creator",
+              "type": "number",
+              "value": 3
+            },
+            {
+              "id": "min_comments",
+              "name": "min_comments",
+              "type": "number",
+              "value": 5
+            },
+            {
+              "id": "min_post_age_days",
+              "name": "min_post_age_days",
+              "type": "number",
+              "value": 3
+            },
+            {
+              "id": "max_post_age_days",
+              "name": "max_post_age_days",
+              "type": "number",
+              "value": 30
+            },
+            {
+              "id": "max_comments",
+              "name": "max_comments",
+              "type": "number",
+              "value": 40
+            },
+            {
+              "id": "max_reactions",
+              "name": "max_reactions",
+              "type": "number",
+              "value": 20
+            },
+            {
+              "id": "max_posts_per_run",
+              "name": "max_posts_per_run",
+              "type": "number",
+              "value": 12
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e213e450-10f3-5039-b0f7-44fb8c47c188",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Creators"
+        },
+        "options": {}
+      },
+      "id": "3dd06bf5-535b-592a-9e91-da4450b8c991",
+      "name": "Read Creators",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "rescore",
+              "leftValue": "={{ $('Config').first().json.rescore_only }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c9c7d7ee-4e94-5568-bc11-c0555107add9",
+      "name": "Rescore Only?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item holding every active creator, so Actor A runs once for all of them.\nconst urls = $input.all()\n  .filter(i => String(i.json.active).trim().toLowerCase() === 'yes' && i.json.profile_url)\n  .map(i => i.json.profile_url.trim());\nif (!urls.length) throw new Error('No active creators in the Creators tab');\nreturn [{ json: { urls } }];\n"
+      },
+      "id": "b587aded-d3fd-592c-afc6-ecef029d6528",
+      "name": "Active Creators",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/harvestapi~linkedin-profile-posts/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "0.10"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ targetUrls: $json.urls, maxPosts: $('Config').first().json.posts_to_check, postedLimit: 'month', includeReposts: false, scrapeComments: false, scrapeReactions: false }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "f6f23e2e-0d86-569e-94c6-63334449fe10",
+      "name": "Get Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Actor A field names appear only here.\nconst handle = u => decodeURIComponent((String(u).match(/\\/in\\/([^/?#]+)/) || [])[1] || '').toLowerCase();\nconst creators = new Map($('Read Creators').all()\n  .filter(i => String(i.json.active).trim().toLowerCase() === 'yes')\n  .map(i => [handle(i.json.profile_url), i.json.name]));\n\nreturn $input.all()\n  // The Actor sometimes returns a post written by someone else. Skip those.\n  .filter(({ json: p }) => creators.has(String(p.author?.publicIdentifier || '').toLowerCase()))\n  .map(({ json: p }) => ({ json: {\n    post_id: String(p.id),\n    post_url: p.linkedinUrl,\n    post_date: p.postedAt?.date,\n    creator: creators.get(p.author.publicIdentifier.toLowerCase()),\n    creator_id: p.author.id,\n    comment_count: p.engagement?.comments || 0,\n  }}));\n"
+      },
+      "id": "01c77441-fcb2-5e79-9a00-70e53cfc2c0a",
+      "name": "Normalize Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Scraped_Posts"
+        },
+        "options": {}
+      },
+      "id": "0ed91235-9dd4-55b8-ac3b-16e62eb4df55",
+      "name": "Read Scraped_Posts",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Right age, enough comments, not scraped before, best 3 per creator.\nconst cfg = $('Config').first().json;\nconst DAY = 24 * 60 * 60 * 1000;\nconst done = $input.all().map(i => String(i.json.post_url || '')).filter(Boolean);\nconst seen = new Set();\nconst byCreator = {};\n\nfor (const { json: p } of $('Normalize Posts').all()) {\n  const age = (Date.now() - new Date(p.post_date).getTime()) / DAY;\n  if (!(age >= cfg.min_post_age_days && age <= cfg.max_post_age_days)) continue;\n  if (p.comment_count < cfg.min_comments) continue;\n  if (seen.has(p.post_id) || done.some(u => u.includes(p.post_id) || u === p.post_url)) continue;\n  seen.add(p.post_id);\n  (byCreator[p.creator] ??= []).push(p);\n}\n\nconst picked = Object.values(byCreator).flatMap(list =>\n  list.sort((a, b) => b.comment_count - a.comment_count).slice(0, cfg.posts_per_creator));\n\n// Credit guard\nif (picked.length > cfg.max_posts_per_run) {\n  throw new Error(`${picked.length} new posts is over the limit of ${cfg.max_posts_per_run}. Check before spending credits.`);\n}\nreturn picked.map(json => ({ json }));\n"
+      },
+      "id": "10bcc1bf-c9d8-5023-88ed-695ddc9f0ee4",
+      "name": "Pick Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "4c72fa9b-8961-5ef0-aef8-8982fe54b549",
+      "name": "Loop Over Posts",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1600,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2b2e3ce2-b0d0-52a4-b352-c2c258cc15c8",
+      "name": "Current Post",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1800,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/harvestapi~linkedin-post-comments/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "0.10"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ posts: [$json.post_url], maxItems: $('Config').first().json.max_comments, profileScraperMode: 'short' }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "ef5f0806-fbe5-5da5-92d9-2f088ff56bef",
+      "name": "Get Comments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        460
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// A post URL returns only some replies. Ask for the rest only where it could\n// change the score: 3+ replies, and fewer than 2 other people seen so far.\n// At most 3 comments per post, to protect credits.\nconst others = c => new Set((c.replies || [])\n  .filter(r => !r.actor?.author && r.actor?.id !== c.actor?.id)\n  .map(r => r.actor?.id)).size;\n\nconst urls = $input.all().map(i => i.json)\n  .filter(c => c.id && !c.actor?.author)\n  .filter(c => (c.engagement?.comments || 0) >= 3\n    && c.engagement.comments > (c.replies || []).length\n    && others(c) < 2)\n  .sort((a, b) => b.engagement.comments - a.engagement.comments)\n  .slice(0, 3)\n  .map(c => c.linkedinUrl);\nreturn [{ json: { urls, has_missing: urls.length > 0 } }];\n"
+      },
+      "id": "72a200c2-eeff-5c4f-9467-d400cd17e2cd",
+      "name": "Find Missing Replies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-missing",
+              "leftValue": "={{ $json.has_missing }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5978774c-972b-5b6f-8250-554fc022a44f",
+      "name": "Any Missing?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/harvestapi~linkedin-post-comments/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "0.05"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ posts: $json.urls, maxItems: 10, profileScraperMode: 'short', scrapeReplies: true }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "c1abe261-82d6-5413-903e-27bbce1bcdfa",
+      "name": "Get Replies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2600,
+        360
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Actor B field names appear only here and in Find Missing Replies.\nconst post = $('Current Post').first().json;\nconst today = new Date().toISOString().slice(0, 10);\nconst comments = $('Get Comments').all().map(i => i.json).filter(c => c.id);\n\n// Posts are only picked if they have comments, so nothing back means a broken Actor.\n// Stop here so the post is not marked as scraped.\nif (!comments.length) throw new Error(`Comments Actor returned nothing for ${post.post_url}`);\n\n// Collect replies by parent comment ID.\nconst replies = {};\nconst addReply = (parentId, r) => { (replies[parentId] ??= new Map()).set(r.id, r); };\nfor (const c of comments) for (const r of c.replies || []) addReply(c.id, r);\n\nif ($('Get Replies').isExecuted) {\n  for (const { json: r } of $('Get Replies').all()) {\n    const url = decodeURIComponent(r.linkedinUrl || '');\n    if (!url.includes('replyUrn=')) continue;   // the parent comment itself\n    const parentId = (url.match(/commentUrn=urn:li:comment:\\([^,]+,(\\d+)\\)/) || [])[1];\n    if (parentId) addReply(parentId, r);\n  }\n}\n\nreturn comments\n  .filter(c => c.actor?.id?.startsWith('ACoA') && !c.actor.author && c.actor.id !== post.creator_id)\n  .map(c => {\n    const repliers = new Set([...(replies[c.id]?.values() || [])]\n      .filter(r => r.actor?.id && !r.actor.author && r.actor.id !== c.actor.id && r.actor.id !== post.creator_id)\n      .map(r => r.actor.id));\n    return { json: {\n      // Built from the ID, so it is identical for likes and comments.\n      person_url: `https://www.linkedin.com/in/${c.actor.id}`,\n      name: c.actor.name,\n      headline: c.actor.position || '',\n      action: 'commented',\n      comment_text: c.commentary || '',\n      distinct_repliers: repliers.size,\n      post_url: post.post_url,\n      creator: post.creator,\n      scraped_on: today,\n    }};\n  });\n"
+      },
+      "id": "ea30aa3b-57fa-56c7-9695-c2cbebc5bd8a",
+      "name": "Normalize Comments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        460
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/harvestapi~linkedin-post-reactions/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "0.05"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ posts: [$('Current Post').first().json.post_url], maxItems: $('Config').first().json.max_reactions, profileScraperMode: 'short' }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "89936a74-f79e-5382-a4e4-ade9cb95903b",
+      "name": "Get Reactions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3000,
+        460
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Actor C field names appear only here.\nconst post = $('Current Post').first().json;\nconst today = new Date().toISOString().slice(0, 10);\n\nreturn $input.all().map(i => i.json)\n  .filter(r => r.actor?.id?.startsWith('ACoA') && r.actor.id !== post.creator_id)\n  .map(r => ({ json: {\n    person_url: `https://www.linkedin.com/in/${r.actor.id}`,\n    name: r.actor.name,\n    headline: r.actor.position || '',\n    action: 'liked',\n    comment_text: '',\n    distinct_repliers: 0,\n    post_url: post.post_url,\n    creator: post.creator,\n    scraped_on: today,\n  }}));\n"
+      },
+      "id": "fd8cb94d-30d0-5653-b94f-c5f91737a891",
+      "name": "Normalize Reactions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3200,
+        460
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return [...$('Normalize Comments').all(), ...$input.all()]\n  .filter(i => i.json.person_url)\n  .map(i => ({ json: i.json }));\n"
+      },
+      "id": "c9e6ffdd-4c8b-5020-b1e1-7286d6eca4fb",
+      "name": "Combine Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3400,
+        460
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Raw_Engagement"
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        }
+      },
+      "id": "453d53eb-9074-57a7-a264-025013d28bad",
+      "name": "Append Raw_Engagement",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3600,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('Current Post').first().json;\nreturn [{ json: {\n  post_url: p.post_url,\n  creator: p.creator,\n  post_date: String(p.post_date).slice(0, 10),\n  scraped_on: new Date().toISOString().slice(0, 10),\n}}];\n"
+      },
+      "id": "5247fc9d-9adf-5be8-9064-f4bcf571eed9",
+      "name": "Scraped Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Scraped_Posts"
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        }
+      },
+      "id": "f6b1a527-a97b-5123-920d-eb0b04bf6b09",
+      "name": "Append Scraped_Posts",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4000,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Raw_Engagement"
+        },
+        "options": {}
+      },
+      "id": "53fdfe9e-46de-538b-806c-06e26c1fee37",
+      "name": "Read Raw_Engagement",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1800,
+        140
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);\nconst seen = new Set();\nreturn $input.all().filter(({ json: r }) => {\n  if (!r.person_url || String(r.scraped_on) < cutoff) return false;\n  // Drop exact repeats, in case a run stopped halfway and was started again.\n  const key = [r.person_url, r.post_url, r.action, r.comment_text].join('|');\n  if (seen.has(key)) return false;\n  seen.add(key);\n  return true;\n});\n"
+      },
+      "id": "0fad711a-f581-5ab4-8d9c-cdf5893f05f3",
+      "name": "Last 30 Days",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Whole words only, so \"clay\" does not match \"Clayton\".\n// \"founder\" is not here on purpose: founders stay only if another GTM word matches.\nconst KEEP = ['gtm', 'go-to-market', 'go to market', 'growth', 'outbound', 'inbound', 'sdr', 'bdr',\n  'account executive', 'ae', 'revops', 'revenue operations', 'demand gen', 'demand generation',\n  'lead gen', 'lead generation', 'sales', 'clay', 'cold email', 'cold outreach', 'gtme',\n  'partnerships', 'marketing ops', 'sales ops', 'gtm engineer', 'pipeline'];\nconst DROP = ['recruiter', 'talent acquisition', 'hiring for', 'hr', 'human resources'];\nconst rx = list => new RegExp(`(^|[^a-z0-9])(${list.join('|')})(?![a-z0-9])`, 'i');\nconst keep = rx(KEEP), drop = rx(DROP);\n\n// Leave out the creators being tracked. Compare letters only, to ignore emojis in names.\nconst plain = s => String(s || '').toLowerCase().replace(/[^\\p{L}]/gu, '');\nconst creators = new Set($('Read Creators').all()\n  .filter(i => String(i.json.active).trim().toLowerCase() === 'yes').map(i => plain(i.json.name)));\n\nreturn $input.all().filter(({ json: r }) => {\n  if (creators.has(plain(r.name))) return false;\n  const h = String(r.headline || '');\n  return keep.test(h) && !drop.test(h);\n});\n"
+      },
+      "id": "e273a623-35fa-5c47-8a25-167c80aefe34",
+      "name": "GTM Headline Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const GENERIC = /^(great|nice|well said|love this|thanks for sharing|so true|agreed|insightful|amazing|spot on)\\b/i;\nconst PRIORITY = { 'Regular': 1, 'Hidden gem': 2, 'Liker': 3, 'One-off': 4, 'Farmer': 5 };\n// Count every tracked post, including any whose engagers were all filtered out.\nconst postsTracked = new Set($('Last 30 Days').all().map(i => i.json.post_url)).size || 1;\nconst people = {};\n\nfor (const { json: r } of $input.all()) {\n  const p = people[r.person_url] ??= {\n    name: r.name, profile_url: r.person_url, headline: r.headline,\n    commentPosts: new Set(), allPosts: new Set(), creators: new Set(),\n    comments: 0, likes: 0, qualitySum: 0, best: '', bestQ: -1,\n    first_seen: r.scraped_on, last_seen: r.scraped_on,\n  };\n  p.allPosts.add(r.post_url);\n  p.creators.add(r.creator);\n  if (r.scraped_on < p.first_seen) p.first_seen = r.scraped_on;\n  if (r.scraped_on >= p.last_seen) { p.last_seen = r.scraped_on; p.headline = r.headline; }\n\n  if (r.action === 'liked') { p.likes++; continue; }\n\n  const text = String(r.comment_text ?? '').trim();\n  const words = text ? text.split(/\\s+/).length : 0;\n  let q = 0;\n  if (words >= 15) q += 1;\n  if (Number(r.distinct_repliers) >= 2) q += 2;\n  // A long comment that opens with \"Great framing\" is not generic.\n  if (words >= 15 || (words >= 5 && !GENERIC.test(text))) q += 1;\n\n  p.comments++;\n  p.qualitySum += q;\n  p.commentPosts.add(r.post_url);\n  if (q > p.bestQ) { p.bestQ = q; p.best = text; }\n}\n\nreturn Object.values(people).map(p => {\n  const freq = p.commentPosts.size / postsTracked + (p.creators.size >= 2 ? 0.2 : 0);\n  const quality = p.comments ? p.qualitySum / p.comments : 0;\n  // One comment is never \"often\", however few posts are tracked.\n  const often = p.commentPosts.size >= 2 && freq >= 0.3;\n  let group;\n  if (p.comments === 0) group = 'Liker';\n  else if (quality >= 2) group = often ? 'Regular' : 'Hidden gem';\n  else group = often ? 'Farmer' : 'One-off';\n\n  return { json: {\n    name: p.name, profile_url: p.profile_url, headline: p.headline,\n    group, priority: PRIORITY[group],\n    frequency: +freq.toFixed(2), quality: +quality.toFixed(2),\n    comments: p.comments, likes: p.likes,\n    posts_engaged: p.allPosts.size, creators_engaged: p.creators.size,\n    best_comment: p.best.slice(0, 300),\n    first_seen: p.first_seen, last_seen: p.last_seen,\n  }};\n}).sort((a, b) => a.json.priority - b.json.priority || b.json.quality - a.json.quality);\n"
+      },
+      "id": "8af768f3-bd09-5517-b50d-2c7569420e26",
+      "name": "Score People",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Connect_List"
+        },
+        "options": {}
+      },
+      "id": "39118f6d-dbdb-54ea-b42f-3ed46d4429a4",
+      "name": "Read Connect_List",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2600,
+        140
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Only new people get a status. After that, status and note_sent are yours.\nconst known = new Set($input.all().map(i => i.json.profile_url).filter(Boolean));\nreturn $('Score People').all()\n  .filter(i => !known.has(i.json.profile_url))\n  .map(i => ({ json: { ...i.json, status: 'to connect' } }));\n"
+      },
+      "id": "87dcdf78-df3d-5753-b12f-507aa1f52c21",
+      "name": "New People",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// No status or note_sent here, so your manual columns are never overwritten.\nconst known = new Map($input.all().filter(i => i.json.profile_url).map(i => [i.json.profile_url, i.json]));\nconst scored = new Set($('Score People').all().map(i => i.json.profile_url));\n\n// Already listed, but no longer passing the filter: move to the bottom, never delete.\nconst recent = new Set($('Last 30 Days').all().map(i => i.json.person_url));\nconst notFit = [...known.keys()]\n  .filter(url => recent.has(url) && !scored.has(url))\n  .map(url => ({ json: { profile_url: url, group: 'Not a fit', priority: 6 } }));\n\nconst updated = $('Score People').all()\n  .filter(i => known.has(i.json.profile_url))\n  .map(i => {\n    const before = String(known.get(i.json.profile_url).first_seen || '');\n    const first_seen = before && before < i.json.first_seen ? before : i.json.first_seen;\n    return { json: { ...i.json, first_seen } };\n  });\nreturn [...updated, ...notFit];\n"
+      },
+      "id": "0a176f87-9c72-544b-b79c-20958b814cd1",
+      "name": "Known People",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Connect_List"
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        }
+      },
+      "id": "17231651-ea41-5749-8d03-eb944c09f833",
+      "name": "Add New People",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3000,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Connect_List"
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "profile_url"
+          ],
+          "schema": []
+        }
+      },
+      "id": "810fad59-9b30-5a65-9168-6bfa457b2e34",
+      "name": "Update Known People",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3000,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Creators",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Creators": {
+      "main": [
+        [
+          {
+            "node": "Rescore Only?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rescore Only?": {
+      "main": [
+        [
+          {
+            "node": "Read Raw_Engagement",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Active Creators",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Active Creators": {
+      "main": [
+        [
+          {
+            "node": "Get Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Posts": {
+      "main": [
+        [
+          {
+            "node": "Normalize Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Posts": {
+      "main": [
+        [
+          {
+            "node": "Read Scraped_Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Scraped_Posts": {
+      "main": [
+        [
+          {
+            "node": "Pick Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Posts": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Posts": {
+      "main": [
+        [
+          {
+            "node": "Read Raw_Engagement",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Current Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Current Post": {
+      "main": [
+        [
+          {
+            "node": "Get Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Comments": {
+      "main": [
+        [
+          {
+            "node": "Find Missing Replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Missing Replies": {
+      "main": [
+        [
+          {
+            "node": "Any Missing?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Missing?": {
+      "main": [
+        [
+          {
+            "node": "Get Replies",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Replies": {
+      "main": [
+        [
+          {
+            "node": "Normalize Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Comments": {
+      "main": [
+        [
+          {
+            "node": "Get Reactions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Reactions": {
+      "main": [
+        [
+          {
+            "node": "Normalize Reactions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Reactions": {
+      "main": [
+        [
+          {
+            "node": "Combine Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Rows": {
+      "main": [
+        [
+          {
+            "node": "Append Raw_Engagement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Raw_Engagement": {
+      "main": [
+        [
+          {
+            "node": "Scraped Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scraped Row": {
+      "main": [
+        [
+          {
+            "node": "Append Scraped_Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Scraped_Posts": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Raw_Engagement": {
+      "main": [
+        [
+          {
+            "node": "Last 30 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Last 30 Days": {
+      "main": [
+        [
+          {
+            "node": "GTM Headline Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GTM Headline Filter": {
+      "main": [
+        [
+          {
+            "node": "Score People",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score People": {
+      "main": [
+        [
+          {
+            "node": "Read Connect_List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Connect_List": {
+      "main": [
+        [
+          {
+            "node": "New People",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Known People",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New People": {
+      "main": [
+        [
+          {
+            "node": "Add New People",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known People": {
+      "main": [
+        [
+          {
+            "node": "Update Known People",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
