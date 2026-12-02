@@ -12,3 +12,6 @@ docs/samples/
 .DS_Store
 Thumbs.db
 node_modules/
+
+# workflow copy with my real Sheet ID
+workflow/*.local.json

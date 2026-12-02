@@ -32,7 +32,11 @@ Learning project only, not for selling. An n8n + Apify workflow that runs weekly
 
 ## Stack
 - **n8n:** self-hosted on my laptop (`http://localhost:5678`). The schedule only fires when the laptop is on.
-- **Apify:** 3 Actors (posts, comments with threaded replies, reactions). Possibly 2 if one Actor returns comments and reactions together. Actors not chosen yet.
+- **Apify:** 3 Actors, chosen in Phase 1 (no-cookie, $0.002 per result on the free plan):
+  - A. Posts: `harvestapi/linkedin-profile-posts` (`targetUrls`, `maxPosts`, `postedLimit`, `includeReposts: false`). It can still return a post by someone else, so keep only posts whose `author.publicIdentifier` is the creator's.
+  - B. Comments: `harvestapi/linkedin-post-comments` (`posts`, `maxItems`, `profileScraperMode: short`). A post URL returns only some replies. When `engagement.comments` is higher than the replies received, call it again with that **comment's** URL and `scrapeReplies: true` (the parent comment comes back too, so dedupe by `id`).
+  - C. Reactions: `harvestapi/linkedin-post-reactions` (same input as B, without `scrapeReplies`).
+  - Set `maxTotalChargeUsd` on every run.
 - **Google Sheets:** `GTM Engager Finder`
   - ID: in `.env` as `GOOGLE_SHEET_ID` (not committed)
 - Optional: Telegram for error alerts.
@@ -47,14 +51,18 @@ Learning project only, not for selling. An n8n + Apify workflow that runs weekly
   - `status` (to connect / sent / accepted / skipped) and `note_sent` are filled **by me**. The workflow must never overwrite them.
 
 ## Budget
-Start with 3 creators × 3 posts, caps of 50 comments and 100 reactions per post. Estimate: ~$4–5/month. Check real cost in Apify Billing after the first run before scaling.
+Start with 3 creators. Caps: **40 comments and 20 reactions per post**. Estimate: ~$4.20/month plus a little for missing replies. Check real cost in Apify Billing after the first run before scaling.
+
+**Post selection:** look at each creator's last 10 posts, keep those 3–30 days old with at least 5 comments, drop already-scraped ones, then take the 3 with the most comments.
+
+**Choosing creators:** test with 10 posts (~$0.02) first. Posts 3+ days old should typically have 10+ comments.
 
 ## Workflow design
 ```
 Trigger (manual → weekly Mon 9 AM IST)
 → Sheets: read Creators (active = yes)
-→ HTTP: Actor A, posts → Code: keep last 30 days
-→ Sheets: read Scraped_Posts → Code: drop already-scraped posts
+→ HTTP: Actor A, posts → Code: keep posts 3–30 days old (newer ones are still getting comments)
+→ Sheets: read Scraped_Posts → Code: drop already-scraped posts, keep top 3 per creator by comments (min 5)
 → Credit guard: stop if > 12 new posts
 → Loop (1 post at a time)
      → HTTP: Actor B comments → Code: Normalize comments
@@ -71,7 +79,7 @@ Apify calls use `POST https://api.apify.com/v2/acts/<user>~<actor>/run-sync-get-
 **Normalize nodes are the only place Actor-specific field names appear.** Everything after them uses my field names, so swapping an Actor means editing one HTTP node and one Normalize node.
 
 ## Normalize rules
-- `person_url`: the same ID format for likers and commenters, or they won't merge. If reactions give encoded IDs (`ACoAA...`) and comments give `/in/` URLs, use the encoded ID for both if available.
+- `person_url`: the same ID format for likers and commenters, or they won't merge. Confirmed in Phase 1: reactions give encoded URLs and comments give `/in/` URLs, but `actor.id` (`ACoAA...`) is the same format in both. Match on `actor.id`.
 - `distinct_repliers`: count unique reply authors, **excluding the commenter and the creator** (a creator's "Thanks!" isn't a conversation).
 
 ## GTM headline filter
@@ -95,8 +103,8 @@ Cutoffs (0.3, 2) are starting guesses. Tune them by checking ~20 real people by 
 
 ## Phases and status
 - [x] Phase 0: plan written, Google Sheet created with all tabs and headers
-- [ ] Add 3 creators to `Creators`
-- [ ] Phase 1: test Actors by hand (caps of 20), save `docs/samples/*.json`, check: post URL + date; commenter profile URL + headline; replies with replier profile URLs; reactor profile URL + headline. Choose on data quality, not price.
+- [x] Add 3 creators to `Creators`
+- [x] Phase 1: test Actors by hand (caps of 20), save `docs/samples/*.json`, check: post URL + date; commenter profile URL + headline; replies with replier profile URLs; reactor profile URL + headline. Choose on data quality, not price.
 - [ ] Phase 2: build the n8n workflow, one full manual run
 - [ ] Phase 3: weekly schedule, Telegram error alerts, credit guard
 - [ ] Phase 4: connect manually with notes, track acceptance by group

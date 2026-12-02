@@ -43,7 +43,7 @@ You then **connect with them manually**, with a personal note.
 Read these once. They'll save you time and money.
 
 1. **Most likers won't be GTM people.** Big creators get likes from students, job seekers, recruiters and random reposters. The **GTM headline filter** matters more than the scraping.
-2. **Likes use up credits fast.** One post can have 300–1,000+ reactions, against 30–80 comments. Always cap reactions per post (100 is a good start).
+2. **Likes use up credits fast.** One post can have 300–1,000+ reactions, against 30–80 comments. Always cap reactions per post (we use 20).
 3. **Frequent doesn't mean better.** People who comment on everything are often superfans or engagement-pod members. People who comment rarely but thoughtfully are often senior. That's why there are two scores, not one.
 4. **"Rarely" only means rarely in your data.** You only see the posts you scrape. Frequency becomes meaningful after 3–4 weekly runs.
 5. **Never automate connection requests.** Your LinkedIn account is your networking and internship account, and automated invites risk restrictions. The workflow builds the list. You connect by hand.
@@ -63,14 +63,16 @@ Read these once. They'll save you time and money.
 | **Telegram** (optional) | Alerts you when a run fails | Free |
 
 ### Budget math (estimate, check it after your first run)
-Starting scope: **3 creators × 3 posts = 9 posts/month**
+Scope: **3 creators × up to 3 posts, every week**. Updated after Phase 1: all three Actors cost $0.002 per result.
 
-| Item | Volume | Rough price | Cost |
-|---|---|---|---|
-| Posts | ~9–12 posts | small | ~$0.10–0.30 |
-| Comments (cap 50/post) | ~450 | ~$4–5.50 per 1,000 | ~$2–2.50 |
-| Reactions (cap 100/post) | ~900 | ~$2 per 1,000 | ~$1.80 |
-| **Total** | | | **~$4–5/month** |
+| Item | Volume per week | Cost per week |
+|---|---|---|
+| Posts (last 10 per creator) | 30 | $0.06 |
+| Comments (cap 40/post) | ~270 | ~$0.54 |
+| Reactions (cap 20/post) | up to 180 | ~$0.36 |
+| **Total** | | **~$0.96/week, about $4.20/month** |
+
+Fetching missing replies adds a little on top.
 
 After the first run, open **Apify Console → Billing → Usage** and check the real cost before adding creators.
 
@@ -209,11 +211,12 @@ Each step is explained below.
 Node: **Code**
 
 ```javascript
-const DAYS = 30;
-const cutoff = Date.now() - DAYS * 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+const oldest = Date.now() - 30 * DAY;
+const newest = Date.now() - 3 * DAY;   // newer posts are still getting comments
 return $input.all().filter(i => {
   const d = new Date(i.json.postedAt /* ← real field name from sample_posts.json */);
-  return !isNaN(d) && d.getTime() >= cutoff;
+  return !isNaN(d) && d.getTime() >= oldest && d.getTime() <= newest;
 });
 ```
 
@@ -230,7 +233,9 @@ return $('Keep Recent Posts').all().filter(i => !done.has(i.json.postUrl /* ← 
 
 **Why:** this is your biggest money saver. Each post is only paid for once.
 
-**Trade-off:** comments that arrive after your scrape are missed. That's fine for this project. If you care later, re-scrape posts younger than 3 days.
+**Then pick posts:** per creator, keep posts with at least 5 comments and take the 3 with the most.
+
+**Trade-off:** comments that arrive after your scrape are missed. Waiting until a post is 3 days old keeps that small.
 
 ### 6.6 Loop through posts
 - Node: **Loop Over Items**, batch size `1`
@@ -238,7 +243,7 @@ return $('Keep Recent Posts').all().filter(i => !done.has(i.json.postUrl /* ← 
 
 ### 6.7 Get comments (Actor B) and reactions (Actor C)
 - Two **HTTP Request** nodes, same pattern as 6.3.
-- Caps: **50 comments** and **100 reactions** per post.
+- Caps: **40 comments** and **20 reactions** per post.
 - If one Actor does both, use one node.
 
 ### 6.8 Normalize (most important design choice)
