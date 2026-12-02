@@ -27,7 +27,7 @@ You then **connect with them manually**, with a personal note.
 ### Why build it
 - You learn real GTM engineering: scraping, normalizing data, deduping, scoring, scheduling and error handling.
 - You end up with a networking list of real GTM people.
-- It's a strong portfolio project for the Valcat interview: a working workflow, a sheet, a Loom and a GitHub repo.
+- It's a strong portfolio project: a working workflow, a sheet, a Loom and a GitHub repo.
 
 ### What "done" looks like
 - [ ] The n8n workflow runs weekly without you touching it

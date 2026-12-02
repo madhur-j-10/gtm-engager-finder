@@ -2,7 +2,7 @@
 
 ## About me
 - Madhur, CSE B.Tech student at LNMIIT Jaipur, learning GTM engineering by building things.
-- Goal: a GTM engineer internship. This project is a portfolio piece (e.g. for a Valcat interview).
+- Goal: a GTM engineer internship. This project is a portfolio piece.
 - I already know n8n (built a WhatsApp bot and a salon booking workflow with Google Sheets + Telegram alerts).
 
 ## How to work with me
