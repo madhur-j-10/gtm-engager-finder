@@ -1,8 +1,10 @@
 # GTM Engager Finder
 
-> 🚧 Work in progress — a learning project for GTM engineering.
+> A learning project for GTM engineering. The weekly schedule is live; the first automatic run is due on 7 December 2026.
 
 A weekly n8n + Apify workflow that finds people who actively engage with go-to-market content on LinkedIn, scores them, and builds a short list to connect with **by hand**.
+
+![Workflow: collect posts and engagement, then filter, score and group people](docs/workflow-diagram.png)
 
 ## How it works
 
@@ -22,6 +24,25 @@ A weekly n8n + Apify workflow that finds people who actively engage with go-to-m
 | **Frequency < 0.3** | Hidden gem | One-off |
 
 Regular and Farmer also need comments on at least 2 posts. Likes only, no comments → **Liker**.
+
+## Results (first run)
+
+- 3 posts → 147 likes and comments → 133 people → 82 with a GTM headline
+- 2 Regulars, 26 Hidden gems, 33 Likers, 20 One-offs, 1 Farmer
+- Shortlist: 28 people (Regulars and Hidden gems)
+- Cost: $0.37
+
+This is a small sample. Frequency needs 3–4 weekly runs before it means much.
+
+Sample output: [10 real rows, masked](docs/sample_connect_list_MASKED.csv). Names, profile links, headlines and comment text are removed, because a quoted comment can be searched.
+
+## Problems and fixes
+
+- **The first scoring was wrong.** With only 3 posts, one comment counted as "often", so 34 of 36 Regulars had commented just once. Regular now needs comments on at least 2 posts, and Regulars went from 36 to 2.
+- **The word "founder" let in people outside GTM.** Another GTM word must now match too.
+- **The scraper returned only some replies,** which are part of the quality score. The workflow compares expected and received counts, then fetches missing replies for up to 3 comments per post.
+- **Alerts failed silently in testing.** n8n skipped the alert workflow because it wasn't published. Forcing a failure in a separate test copy showed this.
+- **Scoring changes could have cost credits each time.** Raw data is saved, so `rescore_only` recalculates everything for free.
 
 ## Stack
 

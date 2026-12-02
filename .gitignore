@@ -6,6 +6,7 @@
 # scraped personal data
 data/
 *.csv
+!docs/sample_connect_list_MASKED.csv
 docs/samples/
 
 # system junk

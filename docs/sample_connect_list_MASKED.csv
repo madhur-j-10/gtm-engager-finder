@@ -1,0 +1,11 @@
+name,profile_url,headline,group,priority,frequency,quality,comments,likes,posts_engaged,creators_engaged,best_comment
+Person 01,[masked],[masked],Regular,1,0.87,2,2,0,2,2,"[masked, 16 words]"
+Person 02,[masked],[masked],Regular,1,0.87,2,2,1,2,2,"[masked, 37 words]"
+Person 03,[masked],[masked],Hidden gem,2,0.33,2,1,1,1,1,"[masked, 31 words]"
+Person 04,[masked],[masked],Hidden gem,2,0.33,2,1,0,1,1,"[masked, 39 words]"
+Person 05,[masked],[masked],Hidden gem,2,0.33,2,1,0,1,1,"[masked, 18 words]"
+Person 06,[masked],[masked],Liker,3,0.2,0,0,2,2,2,
+Person 07,[masked],[masked],Liker,3,0,0,0,1,1,1,
+Person 08,[masked],[masked],One-off,4,0.33,1,1,0,1,1,"[masked, 9 words]"
+Person 09,[masked],[masked],One-off,4,0.33,1,1,0,1,1,"[masked, 5 words]"
+Person 10,[masked],[masked],Farmer,5,0.87,1,2,0,2,2,"[masked, 12 words]"
