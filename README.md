@@ -41,7 +41,8 @@ Regular and Farmer also need comments on at least 2 posts. Likes only, no commen
 - [x] Plan and sheet structure
 - [x] Test Apify Actors
 - [x] Build n8n workflow
-- [ ] Weekly schedule + error alerts
+- [x] Weekly schedule + error alerts
+- [ ] Two automatic weekly runs checked
 - [ ] Manual outreach and tuning
 
 Full plan: [`docs/plan.md`](docs/plan.md)
@@ -51,6 +52,8 @@ Full plan: [`docs/plan.md`](docs/plan.md)
 1. Import `workflow/gtm-engager-finder.json` into n8n.
 2. Add your Google Sheet ID in the **Config** node.
 3. Select an Apify credential (Header Auth) on the HTTP nodes and a Google Sheets credential on the Sheets nodes.
-4. Set `rescore_only` to `true` in **Config** to re-score saved data without calling Apify.
+4. For failure alerts, import `workflow/error-alert.json`, add your Telegram chat ID and credential, and **publish** it. Then select it under **Settings → Error Workflow** in the main workflow.
+5. Publish the main workflow to run it every Monday at 9 AM IST. Each run spends Apify credits.
+6. Set `rescore_only` to `true` in **Config** to re-score saved data without calling Apify.
 
 Copy `.env.example` to `.env` for local scripts. Never commit `.env`.

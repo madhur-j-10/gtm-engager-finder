@@ -59,7 +59,7 @@ Start with 3 creators. Caps: **40 comments and 20 reactions per post**. Estimate
 
 ## Workflow design
 ```
-Trigger (manual → weekly Mon 9 AM IST)
+Trigger (manual, or weekly Mon 9 AM IST)
 → Sheets: read Creators (active = yes)
 → HTTP: Actor A, posts → Code: keep posts 3–30 days old (newer ones are still getting comments)
 → Sheets: read Scraped_Posts → Code: drop already-scraped posts, keep top 3 per creator by comments (min 5)
@@ -80,7 +80,14 @@ Apify calls use `POST https://api.apify.com/v2/acts/<user>~<actor>/run-sync-get-
 
 **Rescore only:** set `rescore_only` to `true` in the Config node to recalculate `Connect_List` from `Raw_Engagement` without calling Apify (free). Set it to `false` to scrape.
 
-**Workflow files:** `workflow/gtm-engager-finder.json` is the public copy (no Sheet ID or credentials). `*.local.json` is gitignored.
+**Live workflows in n8n** (the finder ones share the same Sheet, so never run them at the same time):
+- `GTM Engager Finder` (`gtmEngagerFinder`): manual, `rescore_only` = true, free. Leave it as it is.
+- `GTM Engager Finder - Weekly` (`gtmEngagerWeekly`): published, Monday 9 AM IST, 3 posts per creator, ~$0.96 per run. Clicking Execute spends credits.
+- `GTM Engager Finder - Error Alert` (`gtmErrorAlert`): sends the Telegram alert. It must stay **published**, or n8n 2.8.4 silently skips it. It only fires for automatic runs, not manual ones.
+
+**Before importing over a workflow with the n8n CLI, close its browser tabs.** An old open tab autosaves over the import.
+
+**Workflow files:** `workflow/gtm-engager-finder.json` (main, with the schedule) and `workflow/error-alert.json` are the public copies (no Sheet ID, chat ID or credentials). `*.local.json` is gitignored.
 
 ## Normalize rules
 - `person_url`: the same ID format for likers and commenters, or they won't merge. Confirmed in Phase 1: reactions give encoded URLs and comments give `/in/` URLs, but `actor.id` (`ACoAA...`) is the same format in both. Match on `actor.id`.
@@ -115,7 +122,7 @@ Cutoffs (0.3, 2) are starting guesses. Tune them by checking ~20 real people by 
 - [x] Add 3 creators to `Creators`
 - [x] Phase 1: test Actors by hand (caps of 20), save `docs/samples/*.json`, check: post URL + date; commenter profile URL + headline; replies with replier profile URLs; reactor profile URL + headline. Choose on data quality, not price.
 - [x] Phase 2: build the n8n workflow, one full manual run (3 posts, $0.37)
-- [ ] Phase 3: weekly schedule, Telegram error alerts, credit guard
+- [ ] Phase 3: weekly schedule, Telegram error alerts, credit guard (all live since 2 Dec 2026; tick after two Monday runs finish on their own: 7 and 14 Dec)
 - [ ] Phase 4: connect manually with notes, track acceptance by group
 - [ ] Phase 5 (optional): LLM headline check, LLM topic tags, profile enrichment for Regulars/Hidden gems only, Claude Code QA pass
 - [ ] Phase 6: GitHub repo (secrets removed: search the JSON for token, pinData, email), README, 2-min Loom, LinkedIn post (patterns only)

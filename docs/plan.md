@@ -439,6 +439,7 @@ One manual run fills `Connect_List` with real people, sorted by group. Spot-chec
 ### 7.2 Error alerts
 - Create a second small workflow with an **Error Trigger** that sends a **Telegram** message to you: workflow name, failed node, error text.
 - In the main workflow's **Settings → Error Workflow**, select it.
+- **Publish** the alert workflow too. n8n 2.8.4 skips an unpublished one without telling you.
 - **Why:** Actors break without warning. You want to know on Monday, not three weeks later.
 
 ### 7.3 Credit guard

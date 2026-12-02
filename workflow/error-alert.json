@@ -1,0 +1,51 @@
+{
+  "name": "GTM Engager Finder - Error Alert",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ae183c37-1730-538e-a265-4e477b909db9",
+      "name": "On Error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "PASTE_YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ (() => {\n  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n  const e = $json.execution || {}, t = $json.trigger || {};\n  const err = e.error || t.error || {};\n  return '<b>⚠️ ' + esc($json.workflow?.name) + ' failed</b>\\n'\n    + 'Step: ' + esc(e.lastNodeExecuted || err.node?.name || 'trigger') + '\\n'\n    + 'Error: ' + esc(String(err.message || 'unknown').slice(0, 500))\n    + (e.url ? '\\n' + esc(e.url) : '');\n})() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "9d28378f-851a-5e98-bd76-923dbb041358",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "On Error": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
